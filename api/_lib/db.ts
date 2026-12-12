@@ -1,6 +1,6 @@
-import { getAdminFirestore } from "./firebaseAdmin";
+import { getAdminFirestore } from "./firebaseAdmin.js";
 
-const FIRESTORE_QUERY_TIMEOUT_MS = 5000; // 5s timeout
+const FIRESTORE_QUERY_TIMEOUT_MS = 8000; // 8s timeout
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   let timer: NodeJS.Timeout;
@@ -18,6 +18,21 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null
     console.warn("[DB] Firestore query failed or timed out:", err?.message || err);
     return null;
   });
+}
+
+async function withTimeoutOrThrow<T>(promise: Promise<T>, ms: number, operation: string): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Database timeout during ${operation}`)), ms);
+  });
+  try {
+    const result = await Promise.race([promise, timeoutPromise]);
+    clearTimeout(timer!);
+    return result;
+  } catch (err) {
+    clearTimeout(timer!);
+    throw err;
+  }
 }
 
 export interface StudentCertificateRecord {
@@ -145,9 +160,13 @@ export async function findCertificateByIdOrNumber(
       const safeDocId = term.replace(/\//g, "-");
       const docIdsToCheck = term.includes("/") ? [safeDocId] : [term];
       for (const docId of docIdsToCheck) {
-        if (!docId) continue;
+        if (!docId || docId.includes("/") || docId === "." || docId === "..") continue;
         const docRef = db.collection("certificates").doc(docId);
-        const docSnap = await withTimeout(docRef.get(), FIRESTORE_QUERY_TIMEOUT_MS);
+        const docSnap = await withTimeoutOrThrow(
+          docRef.get(),
+          FIRESTORE_QUERY_TIMEOUT_MS,
+          "direct certificate lookup"
+        );
         if (docSnap && docSnap.exists) {
           const data = docSnap.data();
           if (data && data.active !== false) {
@@ -157,9 +176,10 @@ export async function findCertificateByIdOrNumber(
       }
 
       // 2. Query by certificateId
-      const byCertId = await withTimeout(
+      const byCertId = await withTimeoutOrThrow(
         db.collection("certificates").where("certificateId", "==", term).limit(1).get(),
-        FIRESTORE_QUERY_TIMEOUT_MS
+        FIRESTORE_QUERY_TIMEOUT_MS,
+        "certificateId query"
       );
       if (byCertId && !byCertId.empty) {
         const docSnap = byCertId.docs[0];
@@ -170,9 +190,10 @@ export async function findCertificateByIdOrNumber(
       }
 
       // 3. Query by verificationNumber
-      const byVerifNo = await withTimeout(
+      const byVerifNo = await withTimeoutOrThrow(
         db.collection("certificates").where("verificationNumber", "==", term).limit(1).get(),
-        FIRESTORE_QUERY_TIMEOUT_MS
+        FIRESTORE_QUERY_TIMEOUT_MS,
+        "verificationNumber query"
       );
       if (byVerifNo && !byVerifNo.empty) {
         const docSnap = byVerifNo.docs[0];

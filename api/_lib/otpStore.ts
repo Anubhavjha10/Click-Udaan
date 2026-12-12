@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getAdminFirestore } from "./firebaseAdmin";
+import { getAdminFirestore } from "./firebaseAdmin.js";
 
 export interface PersistentOTPRecord {
   purpose: "STUDENT_LOGIN" | "ADMIN_LOGIN";

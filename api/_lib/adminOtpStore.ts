@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getAdminFirestore } from "./firebaseAdmin";
+import { getAdminFirestore } from "./firebaseAdmin.js";
 
 interface AdminOTPRecord {
   purpose?: string;

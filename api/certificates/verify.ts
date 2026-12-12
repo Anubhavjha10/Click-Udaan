@@ -1,45 +1,62 @@
-import { findCertificateByIdOrNumber } from "../_lib/db";
+import { findCertificateByIdOrNumber } from "../_lib/db.js";
+
+function extractQueryParam(req: any): string {
+  if (req.method === "GET") {
+    const rawFromQuery = req.query?.query ?? req.query?.id ?? req.query?.certificateId;
+    if (Array.isArray(rawFromQuery)) {
+      return typeof rawFromQuery[0] === "string" ? rawFromQuery[0] : "";
+    }
+    if (typeof rawFromQuery === "string" && rawFromQuery.trim() !== "") {
+      return rawFromQuery;
+    }
+    if (req.url) {
+      try {
+        const url = new URL(req.url, `http://${req.headers?.host || "localhost"}`);
+        return (
+          url.searchParams.get("query") ||
+          url.searchParams.get("id") ||
+          url.searchParams.get("certificateId") ||
+          ""
+        );
+      } catch {
+        return "";
+      }
+    }
+    return "";
+  }
+
+  let body: any = req.body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  const rawBody = body?.query ?? body?.id ?? body?.certificateId ?? body?.verificationNumber ?? "";
+  return typeof rawBody === "string" ? rawBody : "";
+}
 
 export default async function handler(req: any, res: any) {
+  res.setHeader("Content-Type", "application/json");
+
   if (req.method !== "GET" && req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed." });
   }
 
   try {
-    let query = "";
-    if (req.method === "GET") {
-      if (req.query && (req.query.query || req.query.id || req.query.certificateId)) {
-        query = req.query.query || req.query.id || req.query.certificateId;
-      } else if (req.url) {
-        try {
-          const url = new URL(req.url, `http://${req.headers?.host || "localhost"}`);
-          query = url.searchParams.get("query") || url.searchParams.get("id") || url.searchParams.get("certificateId") || "";
-        } catch {
-          query = "";
-        }
-      }
-    } else {
-      let body: any = req.body;
-      if (typeof body === "string") {
-        try {
-          body = JSON.parse(body);
-        } catch {
-          body = {};
-        }
-      }
-      query = body?.query || body?.id || body?.certificateId || body?.verificationNumber || "";
-    }
+    const query = extractQueryParam(req).trim();
 
-    if (!query || typeof query !== "string" || query.trim() === "") {
+    if (!query) {
       return res.status(400).json({ error: "Certificate ID or Verification Number is required." });
     }
 
-    const cert = await findCertificateByIdOrNumber(query.trim());
+    const cert = await findCertificateByIdOrNumber(query);
 
     if (!cert) {
       return res.status(404).json({
         found: false,
-        error: "Certificate not found. Please check your verification number.",
+        error: "Certificate not found. Please check your Certificate ID and try again.",
       });
     }
 
@@ -67,12 +84,13 @@ export default async function handler(req: any, res: any) {
       },
     });
   } catch (err: any) {
-    console.error("[VERIFY_CERTIFICATE] Error checking certificate:", err.message || err);
-    const isConfigError = err.message && err.message.includes("Firebase Admin credentials");
+    console.error("[VERIFY_CERTIFICATE] Error checking certificate:", {
+      name: err?.name || "Error",
+      code: err?.code || "INTERNAL_ERROR",
+      message: err?.message || String(err),
+    });
     return res.status(500).json({
-      error: isConfigError
-        ? "Server Firestore configuration error: Firebase Admin credentials (FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY) are missing or invalid."
-        : "Internal error checking certificate.",
+      error: "Unable to verify certificate right now due to a server error. Please try again later.",
     });
   }
 }

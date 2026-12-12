@@ -1,11 +1,11 @@
-import { getAdminAuth } from "../_lib/firebaseAdmin";
+import { getAdminAuth } from "../_lib/firebaseAdmin.js";
 import {
   canSendAdminOTP,
   generateAdmin6DigitOTP,
   saveAdminOTP,
   maskEmail,
-} from "../_lib/adminOtpStore";
-import { sendAdminOtpEmail } from "../_lib/mailer";
+} from "../_lib/adminOtpStore.js";
+import { sendAdminOtpEmail } from "../_lib/mailer.js";
 
 export default async function handler(req: any, res: any) {
   res.setHeader("Content-Type", "application/json");

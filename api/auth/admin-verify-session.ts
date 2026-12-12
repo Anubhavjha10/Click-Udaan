@@ -1,5 +1,5 @@
-import { getAdminAuth } from "../_lib/firebaseAdmin";
-import { validateAdminSessionToken } from "../_lib/adminOtpStore";
+import { getAdminAuth } from "../_lib/firebaseAdmin.js";
+import { validateAdminSessionToken } from "../_lib/adminOtpStore.js";
 
 export default async function handler(req: any, res: any) {
   res.setHeader("Content-Type", "application/json");

@@ -1,5 +1,5 @@
-import { validateSessionToken } from "../_lib/otpStore";
-import { findStudentRecordsByEmail } from "../_lib/db";
+import { validateSessionToken } from "../_lib/otpStore.js";
+import { findStudentRecordsByEmail } from "../_lib/db.js";
 
 export default async function handler(req: any, res: any) {
   if (req.method !== "GET") {

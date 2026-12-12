@@ -1,6 +1,6 @@
-import { canSendOTP, generate6DigitOTP, saveOTP } from "../_lib/otpStore";
-import { sendOtpEmail } from "../_lib/mailer";
-import { findStudentRecordsByEmail } from "../_lib/db";
+import { canSendOTP, generate6DigitOTP, saveOTP } from "../_lib/otpStore.js";
+import { sendOtpEmail } from "../_lib/mailer.js";
+import { findStudentRecordsByEmail } from "../_lib/db.js";
 
 export default async function handler(req: any, res: any) {
   res.setHeader("Content-Type", "application/json");
