@@ -113,6 +113,29 @@ const LEGACY_CERTIFICATES = [
     offerLetterUrl: "https://res.cloudinary.com/qfyp5jiy/raw/upload/v1/offer_letters/CU-CEEP-2026-133.pdf",
     active: true,
   },
+  {
+    docId: "CU-2026-MSH-WD",
+    certificateId: "CU/2026/MSH/WD",
+    verificationNumber: "CU/2026/MSH/WD",
+    studentName: "Mani Shankar Himanshu",
+    email: "manishankarhimanshu@gmail.com",
+    phone: "8789681049",
+    course: "Web Developer",
+    role: "Web Developer",
+    programType: "Internship",
+    duration: "3 Months",
+    startDate: "1 June 2026",
+    endDate: "31 August 2026",
+    issueDate: "7 September 2026",
+    issuedBy: "ClickUdaan",
+    organization: "ClickUdaan",
+    internshipStatus: "Completed",
+    status: "Completed",
+    certificateImageUrl: "https://res.cloudinary.com/dt65ueffi/image/upload/v1797063534/Screenshot_2026-12-12_134835_ltklot.png",
+    profileImageUrl: "https://res.cloudinary.com/dt65ueffi/image/upload/v1797063547/WhatsApp_Image_2026-12-12_at_13.48.12_cz1gbi.jpg",
+    offerLetterUrl: "",
+    active: true,
+  },
 ];
 
 // Legitimate Existing Team Members
@@ -268,8 +291,10 @@ async function runBootstrap() {
   let certsPreserved = 0;
 
   for (const certData of LEGACY_CERTIFICATES) {
+    const docId = ("docId" in certData && certData.docId) ? certData.docId : certData.certificateId.replace(/\//g, "-");
+    const { docId: _ignoredDocId, ...payload } = certData as typeof certData & { docId?: string };
     try {
-      const certRef = db.collection("certificates").doc(certData.certificateId);
+      const certRef = db.collection("certificates").doc(docId);
       const snap = await certRef.get();
 
       if (snap.exists) {
@@ -277,7 +302,7 @@ async function runBootstrap() {
         certsPreserved++;
       } else {
         await certRef.set({
-          ...certData,
+          ...payload,
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         });

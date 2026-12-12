@@ -29,9 +29,10 @@ export function devApiPlugin(): Plugin {
         }
 
         // Attach res.status and res.json helpers matching Serverless Function signature
+        const originalSetHeader = res.setHeader.bind(res);
         const enhancedRes = res as any;
         enhancedRes.setHeader = (name: string, value: string) => {
-          res.setHeader(name, value);
+          originalSetHeader(name, value);
           return enhancedRes;
         };
         enhancedRes.status = (statusCode: number) => {
@@ -39,12 +40,12 @@ export function devApiPlugin(): Plugin {
           return enhancedRes;
         };
         enhancedRes.json = (data: any) => {
-          res.setHeader("Content-Type", "application/json");
+          originalSetHeader("Content-Type", "application/json");
           res.end(JSON.stringify(data));
           return enhancedRes;
         };
         enhancedRes.send = (data: any) => {
-          res.setHeader("Content-Type", "application/json");
+          originalSetHeader("Content-Type", "application/json");
           if (typeof data === "object") {
             res.end(JSON.stringify(data));
           } else {

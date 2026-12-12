@@ -43,19 +43,25 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    // Return only public safe fields (no private phone or unnecessary internal data)
     return res.status(200).json({
       found: true,
       certificate: {
         studentName: cert.studentName || cert.name,
+        email: cert.email || null,
+        phone: cert.phone || null,
         course: cert.course,
+        role: cert.role || cert.course,
+        programType: cert.programType || "Internship",
         duration: cert.duration,
+        startDate: cert.startDate || null,
+        endDate: cert.endDate || null,
         issueDate: cert.issueDate,
         issuedBy: cert.issuedBy || cert.organization || "ClickUdaan",
         certificateId: cert.certificateId || cert.id,
         verificationNumber: cert.verificationNumber || cert.id,
         internshipStatus: cert.internshipStatus || "Completed",
         certificateImageUrl: cert.certificateImageUrl || null,
+        profileImageUrl: cert.profileImageUrl || null,
         college: cert.college || null,
         coursepartner: cert.coursepartner || null,
       },

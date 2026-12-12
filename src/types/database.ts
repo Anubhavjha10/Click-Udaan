@@ -8,6 +8,7 @@ export interface StudentCertificate {
   email: string;
   phone?: string;
   course: string;
+  role?: string;
   programType: ProgramType;
   duration: string;
   startDate?: string;
@@ -21,6 +22,7 @@ export interface StudentCertificate {
   jobStatus?: string;
   certificateImageUrl?: string;
   certificatePublicId?: string;
+  profileImageUrl?: string;
   offerLetterUrl: string;
   offerLetterPublicId?: string;
   offerLetterFileName?: string;

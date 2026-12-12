@@ -23,9 +23,11 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null
 export interface StudentCertificateRecord {
   id: string;
   studentName: string;
+  name?: string;
   email: string;
   phone?: string;
   course: string;
+  role?: string;
   programType?: string;
   duration: string;
   startDate?: string;
@@ -37,10 +39,41 @@ export interface StudentCertificateRecord {
   verificationNumber: string;
   internshipStatus?: string;
   certificateImageUrl?: string;
+  profileImageUrl?: string;
   offerLetterUrl?: string;
   college?: string;
   coursepartner?: string;
   active?: boolean;
+}
+
+function mapCertificateDoc(
+  docId: string,
+  data: FirebaseFirestore.DocumentData
+): StudentCertificateRecord {
+  return {
+    id: docId,
+    studentName: data.studentName || data.name || "",
+    email: data.email || "",
+    phone: data.phone || "",
+    course: data.course || "",
+    role: data.role || data.course || "",
+    programType: data.programType || "Internship",
+    duration: data.duration || "",
+    startDate: data.startDate || "",
+    endDate: data.endDate || "",
+    issueDate: data.issueDate || "",
+    issuedBy: data.issuedBy || data.organization || "ClickUdaan",
+    organization: data.organization || data.issuedBy || "ClickUdaan",
+    certificateId: data.certificateId || docId,
+    verificationNumber: data.verificationNumber || data.certificateId || docId,
+    internshipStatus: data.internshipStatus || "Completed",
+    certificateImageUrl: data.certificateImageUrl || "",
+    profileImageUrl: data.profileImageUrl || "",
+    offerLetterUrl: data.offerLetterUrl || "",
+    college: data.college || "",
+    coursepartner: data.coursepartner || "",
+    active: data.active,
+  };
 }
 
 /**
@@ -73,27 +106,7 @@ export async function findStudentRecordsByEmail(
     snapshot.forEach((doc) => {
       const data = doc.data();
       if (data && data.active !== false) {
-        records.push({
-          id: doc.id,
-          studentName: data.studentName || data.name || "",
-          email: data.email || "",
-          phone: data.phone,
-          course: data.course || "",
-          programType: data.programType || "Internship",
-          duration: data.duration || "",
-          startDate: data.startDate,
-          endDate: data.endDate,
-          issueDate: data.issueDate || "",
-          issuedBy: data.issuedBy || data.organization || "ClickUdaan",
-          certificateId: data.certificateId || doc.id,
-          verificationNumber: data.verificationNumber || data.certificateId || doc.id,
-          internshipStatus: data.internshipStatus || "Active",
-          certificateImageUrl: data.certificateImageUrl,
-          offerLetterUrl: data.offerLetterUrl,
-          college: data.college,
-          coursepartner: data.coursepartner,
-          active: data.active,
-        });
+        records.push(mapCertificateDoc(doc.id, data));
       }
     });
 
@@ -121,87 +134,52 @@ export async function findCertificateByIdOrNumber(
   }
 
   try {
-    // 1. Try direct document get by ID
-    const docRef = db.collection("certificates").doc(q);
-    const docSnap = await withTimeout(docRef.get(), FIRESTORE_QUERY_TIMEOUT_MS);
-
-    if (docSnap && docSnap.exists) {
-      const data = docSnap.data();
-      if (data && data.active !== false) {
-        return {
-          id: docSnap.id,
-          studentName: data.studentName || data.name || "",
-          email: data.email || "",
-          course: data.course || "",
-          duration: data.duration || "",
-          issueDate: data.issueDate || "",
-          issuedBy: data.issuedBy || data.organization || "ClickUdaan",
-          certificateId: data.certificateId || docSnap.id,
-          verificationNumber: data.verificationNumber || data.certificateId || docSnap.id,
-          internshipStatus: data.internshipStatus || "Completed",
-          certificateImageUrl: data.certificateImageUrl,
-          college: data.college,
-          coursepartner: data.coursepartner,
-          active: data.active,
-        };
-      }
+    const candidates = [q];
+    const upper = q.toUpperCase();
+    if (upper !== q) {
+      candidates.push(upper);
     }
 
-    // 2. Query by certificateId
-    const byCertId = await withTimeout(
-      db.collection("certificates").where("certificateId", "==", q).limit(1).get(),
-      FIRESTORE_QUERY_TIMEOUT_MS
-    );
-
-    if (byCertId && !byCertId.empty) {
-      const doc = byCertId.docs[0];
-      const data = doc.data();
-      if (data && data.active !== false) {
-        return {
-          id: doc.id,
-          studentName: data.studentName || data.name || "",
-          email: data.email || "",
-          course: data.course || "",
-          duration: data.duration || "",
-          issueDate: data.issueDate || "",
-          issuedBy: data.issuedBy || data.organization || "ClickUdaan",
-          certificateId: data.certificateId || doc.id,
-          verificationNumber: data.verificationNumber || data.certificateId || doc.id,
-          internshipStatus: data.internshipStatus || "Completed",
-          certificateImageUrl: data.certificateImageUrl,
-          college: data.college,
-          coursepartner: data.coursepartner,
-          active: data.active,
-        };
+    for (const term of candidates) {
+      // 1. Try direct document get by safe ID (Firestore doc IDs cannot contain '/')
+      const safeDocId = term.replace(/\//g, "-");
+      const docIdsToCheck = term.includes("/") ? [safeDocId] : [term];
+      for (const docId of docIdsToCheck) {
+        if (!docId) continue;
+        const docRef = db.collection("certificates").doc(docId);
+        const docSnap = await withTimeout(docRef.get(), FIRESTORE_QUERY_TIMEOUT_MS);
+        if (docSnap && docSnap.exists) {
+          const data = docSnap.data();
+          if (data && data.active !== false) {
+            return mapCertificateDoc(docSnap.id, data);
+          }
+        }
       }
-    }
 
-    // 3. Query by verificationNumber
-    const byVerifNo = await withTimeout(
-      db.collection("certificates").where("verificationNumber", "==", q).limit(1).get(),
-      FIRESTORE_QUERY_TIMEOUT_MS
-    );
+      // 2. Query by certificateId
+      const byCertId = await withTimeout(
+        db.collection("certificates").where("certificateId", "==", term).limit(1).get(),
+        FIRESTORE_QUERY_TIMEOUT_MS
+      );
+      if (byCertId && !byCertId.empty) {
+        const docSnap = byCertId.docs[0];
+        const data = docSnap.data();
+        if (data && data.active !== false) {
+          return mapCertificateDoc(docSnap.id, data);
+        }
+      }
 
-    if (!byVerifNo.empty) {
-      const doc = byVerifNo.docs[0];
-      const data = doc.data();
-      if (data && data.active !== false) {
-        return {
-          id: doc.id,
-          studentName: data.studentName || data.name || "",
-          email: data.email || "",
-          course: data.course || "",
-          duration: data.duration || "",
-          issueDate: data.issueDate || "",
-          issuedBy: data.issuedBy || data.organization || "ClickUdaan",
-          certificateId: data.certificateId || doc.id,
-          verificationNumber: data.verificationNumber || data.certificateId || doc.id,
-          internshipStatus: data.internshipStatus || "Completed",
-          certificateImageUrl: data.certificateImageUrl,
-          college: data.college,
-          coursepartner: data.coursepartner,
-          active: data.active,
-        };
+      // 3. Query by verificationNumber
+      const byVerifNo = await withTimeout(
+        db.collection("certificates").where("verificationNumber", "==", term).limit(1).get(),
+        FIRESTORE_QUERY_TIMEOUT_MS
+      );
+      if (byVerifNo && !byVerifNo.empty) {
+        const docSnap = byVerifNo.docs[0];
+        const data = docSnap.data();
+        if (data && data.active !== false) {
+          return mapCertificateDoc(docSnap.id, data);
+        }
       }
     }
 

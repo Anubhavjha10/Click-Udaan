@@ -1,27 +1,35 @@
-import React, { useState, useEffect } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Award,
-  Mail,
-  ShieldCheck,
   Search,
   Download,
-  Eye,
+  Maximize2,
   CheckCircle,
   AlertCircle,
   RefreshCw,
-  Building,
-  Calendar,
+  X,
+  ExternalLink,
+  Mail,
+  Phone,
+  Briefcase,
   Clock,
-  ArrowRight,
+  Calendar,
+  ShieldCheck,
 } from "lucide-react";
 import { downloadCertificatePDF } from "./lib/pdfGenerator";
 
 interface PublicCertificate {
   studentName: string;
   name?: string;
+  email?: string | null;
+  phone?: string | null;
   course: string;
+  role?: string;
+  programType?: string;
   duration: string;
+  startDate?: string | null;
+  endDate?: string | null;
   issueDate: string;
   issuedBy: string;
   organization?: string;
@@ -29,58 +37,47 @@ interface PublicCertificate {
   id?: string;
   verificationNumber: string;
   internshipStatus?: string;
-  certificateImageUrl?: string;
-  college?: string;
-  coursepartner?: string;
+  certificateImageUrl?: string | null;
+  profileImageUrl?: string | null;
+  college?: string | null;
+  coursepartner?: string | null;
+}
+
+function getInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
 }
 
 const CertificateVerification: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Active Tab: 'number' | 'email'
-  const initialTab = searchParams.get("tab") === "email" ? "email" : "number";
-  const [activeTab, setActiveTab] = useState<"number" | "email">(initialTab);
-
-  // Certificate ID verification states
-  const [certInput, setCertInput] = useState<string>(searchParams.get("id") || searchParams.get("query") || "");
+  const initialQuery = searchParams.get("id") || searchParams.get("query") || "";
+  const [certInput, setCertInput] = useState<string>(initialQuery);
   const [certResult, setCertResult] = useState<PublicCertificate | null>(null);
   const [certError, setCertError] = useState<string>("");
   const [certLoading, setCertLoading] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
 
-  // Email OTP verification states
-  const [emailInput, setEmailInput] = useState<string>("");
-  const [otpInput, setOtpInput] = useState<string>("");
-  const [otpSent, setOtpSent] = useState<boolean>(false);
-  const [emailMessage, setEmailMessage] = useState<string>("");
-  const [emailError, setEmailError] = useState<string>("");
-  const [otpLoading, setOtpLoading] = useState<boolean>(false);
-  const [countdown, setCountdown] = useState<number>(0);
+  // Image loading / error states
+  const [profileImgError, setProfileImgError] = useState<boolean>(false);
+  const [certImgError, setCertImgError] = useState<boolean>(false);
+  const [certImgLoaded, setCertImgLoaded] = useState<boolean>(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
 
-  // Auto-search if ?id= is present in URL
-  useEffect(() => {
-    const idFromQuery = searchParams.get("id") || searchParams.get("query");
-    if (idFromQuery) {
-      setCertInput(idFromQuery);
-      performCertSearch(idFromQuery);
-    }
-  }, [searchParams]);
-
-  // Countdown timer for OTP resend cooldown
-  useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [countdown]);
-
-  const performCertSearch = async (val: string) => {
+  const performCertSearch = useCallback(async (val: string) => {
     const term = val.trim();
     if (!term) return;
+
     setCertLoading(true);
     setCertError("");
     setCertResult(null);
+    setProfileImgError(false);
+    setCertImgError(false);
+    setCertImgLoaded(false);
 
     try {
       const res = await fetch(`/api/certificates/verify?query=${encodeURIComponent(term)}`);
@@ -94,7 +91,9 @@ const CertificateVerification: React.FC = () => {
       if (res.ok && data.found && data.certificate) {
         setCertResult(data.certificate);
       } else {
-        setCertError(data.error || "Certificate not found. Please check your verification number.");
+        setCertError(
+          data.error || "Certificate not found. Please check your Certificate ID and try again."
+        );
       }
     } catch (err) {
       console.error("Verification error:", err);
@@ -102,95 +101,40 @@ const CertificateVerification: React.FC = () => {
     } finally {
       setCertLoading(false);
     }
-  };
+  }, []);
+
+  // Auto-search when ?id= or ?query= is present in URL
+  useEffect(() => {
+    const idFromQuery = searchParams.get("id") || searchParams.get("query");
+    if (idFromQuery) {
+      setCertInput(idFromQuery);
+      performCertSearch(idFromQuery);
+    }
+  }, [searchParams, performCertSearch]);
+
+  // Close lightbox on Escape key
+  useEffect(() => {
+    if (!isLightboxOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsLightboxOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isLightboxOpen]);
 
   const handleCertSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    performCertSearch(certInput);
-  };
-
-  const handleSendOTP = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!emailInput.trim()) return;
-
-    setOtpLoading(true);
-    setEmailError("");
-    setEmailMessage("");
-
-    try {
-      const res = await fetch("/api/auth/send-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: emailInput.trim() }),
-      });
-
-      let data: any = {};
-      try {
-        data = await res.json();
-      } catch {
-        data = { error: `Server error (${res.status}). Please try again later.` };
-      }
-
-      if (res.ok && data.success !== false) {
-        setOtpSent(true);
-        setEmailMessage(data.message || "If an eligible account exists for this email, an OTP has been sent.");
-        setCountdown(60); // 60 seconds cooldown
-      } else {
-        setEmailError(data.error || "Failed to send OTP. Please try again.");
-      }
-    } catch (err) {
-      setEmailError("Connection error while requesting OTP. Please try again.");
-    } finally {
-      setOtpLoading(false);
-    }
-  };
-
-  const handleVerifyOTP = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!otpInput.trim()) return;
-
-    setOtpLoading(true);
-    setEmailError("");
-
-    try {
-      const res = await fetch("/api/auth/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: emailInput.trim(),
-          otp: otpInput.trim(),
-        }),
-      });
-
-      let data: any = {};
-      try {
-        data = await res.json();
-      } catch {
-        data = { error: `Server error (${res.status}). Please try again later.` };
-      }
-
-      if (res.ok && data.token) {
-        // Store verified credentials in session storage
-        sessionStorage.setItem("clickudaan_student_token", data.token);
-        sessionStorage.setItem("clickudaan_student_email", data.email || emailInput.trim().toLowerCase());
-        navigate("/student");
-      } else {
-        setEmailError(data.error || "Invalid OTP. Please check the code and try again.");
-      }
-    } catch (err) {
-      setEmailError("Connection error while verifying OTP.");
-    } finally {
-      setOtpLoading(false);
-    }
+    const trimmed = certInput.trim();
+    if (!trimmed) return;
+    setSearchParams({ id: trimmed });
   };
 
   const handleDownloadPDF = async () => {
     if (!certResult) return;
     const certImage = certResult.certificateImageUrl;
-    if (!certImage) {
-      alert("Certificate image is currently being processed.");
-      return;
-    }
+    if (!certImage) return;
 
     setIsDownloading(true);
     try {
@@ -201,288 +145,385 @@ const CertificateVerification: React.FC = () => {
       );
     } catch (err) {
       console.error("PDF download error:", err);
-      window.open(certImage, "_blank");
+      window.open(certImage, "_blank", "noopener,noreferrer");
     } finally {
       setIsDownloading(false);
     }
   };
+
+  const studentName = certResult?.studentName || certResult?.name || "Student";
+  const displayCertId =
+    certResult?.certificateId || certResult?.verificationNumber || certResult?.id || "";
+  const isCompleted =
+    (certResult?.internshipStatus || "").toLowerCase() === "completed";
+  const secondaryStatusText = isCompleted
+    ? "Internship Successfully Completed"
+    : certResult?.internshipStatus
+      ? `Internship Status: ${certResult.internshipStatus}`
+      : "Verified Credential";
+  const displayRole = certResult?.role || certResult?.course || "";
 
   return (
     <div className="verify-page">
       <div className="verify-card">
         {/* Header Icon & Title */}
         <div className="verify-brand-icon">
-          <Award size={32} />
+          <Award size={30} />
         </div>
 
-        <h1 className="verify-title">
-          Certificate Verification
-        </h1>
+        <h1 className="verify-title">Certificate Verification</h1>
         <p className="verify-subtitle">
-          Authenticate official credentials issued by ClickUdaan or access your personalized Student Portal.
+          Enter a ClickUdaan Certificate ID to verify official internship and program credentials.
         </p>
 
-        {/* Tabs: Certificate Number vs Email OTP (Segmented Control) */}
-        <div className="verify-segmented-tabs">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("number");
-              setCertError("");
-            }}
-            className={`verify-tab-button ${activeTab === "number" ? "active" : ""}`}
-          >
-            <ShieldCheck size={16} /> By Certificate ID
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("email");
-              setEmailError("");
-            }}
-            className={`verify-tab-button ${activeTab === "email" ? "active" : ""}`}
-          >
-            <Mail size={16} /> Using Email OTP
-          </button>
-        </div>
-
-        {/* TAB 1: Certificate ID Search */}
-        {activeTab === "number" && (
-          <div>
-            <form onSubmit={handleCertSearch} className="verify-search-form">
-              <input
-                type="text"
-                placeholder="Enter Certificate ID or Verification No (e.g. CU-2026-001)"
-                value={certInput}
-                onChange={(e) => setCertInput(e.target.value)}
-                className="verify-search-input"
-                autoComplete="off"
-                required
-              />
-              <button type="submit" disabled={certLoading} className="verify-submit-button">
-                {certLoading ? (
-                  <span className="flex items-center gap-1.5">
-                    <RefreshCw size={14} className="animate-spin" /> Verifying
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1.5">
-                    <Search size={15} /> Verify Credential
-                  </span>
-                )}
-              </button>
-            </form>
-
-            {certError && (
-              <div className="mt-4 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm rounded-xl flex items-center gap-2 text-left">
-                <AlertCircle size={18} className="shrink-0 text-red-500" />
-                <span className="font-medium">{certError}</span>
-              </div>
+        {/* Certificate ID Search Form */}
+        <form onSubmit={handleCertSearch} className="verify-search-form">
+          <input
+            type="text"
+            aria-label="Certificate ID"
+            placeholder="Enter Certificate ID"
+            value={certInput}
+            onChange={(e) => setCertInput(e.target.value)}
+            className="verify-search-input"
+            autoComplete="off"
+            required
+          />
+          <button type="submit" disabled={certLoading} className="verify-submit-button">
+            {certLoading ? (
+              <span className="flex items-center gap-1.5">
+                <RefreshCw size={15} className="animate-spin" /> Verifying
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5">
+                <Search size={15} /> Verify Certificate
+              </span>
             )}
+          </button>
+        </form>
 
-            {/* Verified Result Card */}
-            {certResult && (
-              <div className="verify-result-card">
-                <div className="verify-result-header">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                      <CheckCircle size={18} />
-                    </span>
-                    <div>
-                      <h2 className="text-sm sm:text-base font-bold text-emerald-800 m-0">
-                        Certificate Verified
-                      </h2>
-                      <p className="text-[11px] text-slate-500 m-0">Official Authenticated Credential</p>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-full">
-                    {certResult.internshipStatus || "Valid"}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 text-xs sm:text-sm">
-                  <div className="verify-detail-row">
-                    <span className="verify-detail-label">Student Name</span>
-                    <span className="verify-detail-value">{certResult.studentName || certResult.name}</span>
-                  </div>
-                  <div className="verify-detail-row">
-                    <span className="verify-detail-label">Course / Program</span>
-                    <span className="verify-detail-value">{certResult.course}</span>
-                  </div>
-                  <div className="verify-detail-row">
-                    <span className="verify-detail-label">Duration</span>
-                    <span className="verify-detail-value">{certResult.duration}</span>
-                  </div>
-                  <div className="verify-detail-row">
-                    <span className="verify-detail-label">Issue Date</span>
-                    <span className="verify-detail-value">{certResult.issueDate}</span>
-                  </div>
-                  <div className="verify-detail-row">
-                    <span className="verify-detail-label">Issued By</span>
-                    <span className="verify-detail-value">{certResult.issuedBy || certResult.organization || "ClickUdaan"}</span>
-                  </div>
-                  <div className="verify-detail-row">
-                    <span className="verify-detail-label">Certificate ID</span>
-                    <span className="font-mono font-bold text-[#172554]">
-                      {certResult.certificateId || certResult.verificationNumber || certResult.id}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Certificate Preview Image if available */}
-                {certResult.certificateImageUrl && (
-                  <div className="mt-5 pt-4 border-t border-slate-200">
-                    <div className="verify-cert-image-container relative group">
-                      <img
-                        src={certResult.certificateImageUrl}
-                        alt="Verified Certificate"
-                      />
-                      <a
-                        href={certResult.certificateImageUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5"
-                      >
-                        <Eye size={16} /> View Original Full Image
-                      </a>
-                    </div>
-
-                    <div className="mt-4">
-                      <button
-                        type="button"
-                        onClick={handleDownloadPDF}
-                        disabled={isDownloading}
-                        className="verify-submit-button w-full"
-                        style={{ width: "100%", padding: "12px 20px" }}
-                      >
-                        <Download size={16} />
-                        {isDownloading ? "Generating PDF..." : "Download Official Certificate PDF"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+        {certError && (
+          <div
+            role="alert"
+            className="mt-5 max-w-[600px] mx-auto p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm rounded-xl flex items-center gap-2.5 text-left"
+          >
+            <AlertCircle size={18} className="shrink-0 text-red-600" />
+            <span className="font-medium">{certError}</span>
           </div>
         )}
 
-        {/* TAB 2: Email OTP Login to Student Portal */}
-        {activeTab === "email" && (
-          <div className="max-w-md mx-auto">
-            {!otpSent ? (
-              <form onSubmit={handleSendOTP} className="space-y-4">
-                <div className="text-left">
-                  <label className="admin-label">
-                    Registered Student Email
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="Enter your registered email address"
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    className="admin-input"
-                    style={{ padding: "12px 14px", fontSize: "0.875rem" }}
-                    required
-                  />
-                  <p className="text-[11px] text-slate-500 mt-1.5">
-                    An OTP will be dispatched from <strong className="text-slate-700">clickudaan@gmail.com</strong> to verify your portal access.
-                  </p>
-                </div>
+        {/* Verified Result Card */}
+        {certResult && (
+          <div className="verify-result-card">
+            {/* 1. Verification Status Header */}
+            <div className="verify-result-header">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold tracking-wider uppercase shadow-xs w-fit">
+                  <CheckCircle size={14} /> DATA VERIFIED
+                </span>
+                <span className="text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                  <ShieldCheck size={15} className="text-emerald-600 shrink-0" />
+                  {secondaryStatusText}
+                </span>
+              </div>
 
-                <button
-                  type="submit"
-                  disabled={otpLoading}
-                  className="verify-submit-button w-full"
-                  style={{ width: "100%", padding: "12px 20px" }}
-                >
-                  {otpLoading ? (
-                    <span className="flex items-center gap-1.5">
-                      <RefreshCw size={16} className="animate-spin" /> Sending OTP...
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1.5">
-                      Send Verification OTP <ArrowRight size={16} />
-                    </span>
-                  )}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOTP} className="space-y-4">
-                <div className="p-3.5 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl text-xs text-left font-medium">
-                  {emailMessage}
-                </div>
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Certificate ID:
+                </span>
+                <span className="font-mono text-xs sm:text-sm font-bold text-[#172554]">
+                  {displayCertId}
+                </span>
+              </div>
+            </div>
 
-                <div className="text-left">
-                  <label className="admin-label">
-                    Enter 6-Digit OTP
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="••••••"
-                    value={otpInput}
-                    onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ""))}
-                    className="verify-otp-input"
-                    autoFocus
-                    required
-                  />
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2">
-                    <span>Valid for 10 minutes</span>
-                    {countdown > 0 ? (
-                      <span className="text-slate-400">Resend in {countdown}s</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleSendOTP}
-                        className="text-[#172554] font-bold hover:underline cursor-pointer"
-                      >
-                        Resend OTP
-                      </button>
+            {/* 2. Student Information Section */}
+            <div className="p-5 sm:p-7 border-b border-slate-200">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-start sm:justify-between gap-6">
+                {/* Left Column: Student Details */}
+                <div className="flex-1 min-w-0">
+                  <div className="mb-5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                      Student Information
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight break-words">
+                      {studentName}
+                    </h2>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3.5 text-sm">
+                    {certResult.email && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-0.5">
+                          <Mail size={12} className="text-slate-400" /> Email Address
+                        </div>
+                        <div className="font-semibold text-slate-900 break-all">
+                          {certResult.email}
+                        </div>
+                      </div>
+                    )}
+
+                    {certResult.phone && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-0.5">
+                          <Phone size={12} className="text-slate-400" /> Mobile Number
+                        </div>
+                        <div className="font-semibold text-slate-900">{certResult.phone}</div>
+                      </div>
+                    )}
+
+                    {displayRole && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-0.5">
+                          <Briefcase size={12} className="text-slate-400" /> Internship Role
+                        </div>
+                        <div className="font-semibold text-slate-900">{displayRole}</div>
+                      </div>
+                    )}
+
+                    {certResult.duration && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-0.5">
+                          <Clock size={12} className="text-slate-400" /> Internship Duration
+                        </div>
+                        <div className="font-semibold text-slate-900">{certResult.duration}</div>
+                      </div>
+                    )}
+
+                    {certResult.startDate && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-0.5">
+                          <Calendar size={12} className="text-slate-400" /> Internship Start Date
+                        </div>
+                        <div className="font-semibold text-slate-900">{certResult.startDate}</div>
+                      </div>
+                    )}
+
+                    {certResult.endDate && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-0.5">
+                          <Calendar size={12} className="text-slate-400" /> Internship End Date
+                        </div>
+                        <div className="font-semibold text-slate-900">{certResult.endDate}</div>
+                      </div>
+                    )}
+
+                    <div className="border-b border-slate-100 pb-2.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">
+                        Internship Status
+                      </div>
+                      <div>
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${isCompleted
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
+                        >
+                          {certResult.internshipStatus || "Completed"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {certResult.issueDate && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">
+                          Certificate Issued
+                        </div>
+                        <div className="font-semibold text-slate-900">{certResult.issueDate}</div>
+                      </div>
+                    )}
+
+                    {certResult.college && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">
+                          College / Institution
+                        </div>
+                        <div className="font-semibold text-slate-900">{certResult.college}</div>
+                      </div>
+                    )}
+
+                    {certResult.coursepartner && (
+                      <div className="border-b border-slate-100 pb-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">
+                          Program Partner
+                        </div>
+                        <div className="font-semibold text-slate-900">
+                          {certResult.coursepartner}
+                        </div>
+                      </div>
                     )}
                   </div>
                 </div>
 
-                <div className="flex gap-2.5 pt-1">
+                {/* Top-Right on Desktop / Clean Top on Mobile: Student Profile Photo */}
+                {certResult.profileImageUrl && (
+                  <div className="shrink-0 self-start sm:self-start">
+                    <div className="w-28 h-32 sm:w-32 sm:h-36 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">
+                      {!profileImgError ? (
+                        <img
+                          src={certResult.profileImageUrl}
+                          alt={`${studentName} profile`}
+                          onError={() => setProfileImgError(true)}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-slate-100 text-[#172554] font-bold text-xl">
+                          {getInitials(studentName)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 3. Internship Certificate Image Section */}
+            {certResult.certificateImageUrl && (
+              <div className="p-5 sm:p-7 border-b border-slate-200 bg-slate-50/40">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-bold text-[#172554] m-0">
+                      Internship Certificate
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5 m-0">
+                      Click the certificate to view the full-size image
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsLightboxOpen(true)}
+                      className="verify-secondary-button"
+                    >
+                      <Maximize2 size={14} /> View Full Size
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadPDF}
+                      disabled={isDownloading}
+                      className="verify-submit-button"
+                      style={{ padding: "10px 18px", fontSize: "0.8125rem" }}
+                    >
+                      <Download size={14} />
+                      {isDownloading ? "Generating PDF..." : "Download Certificate"}
+                    </button>
+                  </div>
+                </div>
+
+                {certImgError ? (
+                  <div className="p-6 bg-white border border-slate-200 rounded-xl text-center">
+                    <AlertCircle size={24} className="text-amber-600 mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-slate-800 mb-1">
+                      Unable to preview certificate image directly
+                    </p>
+                    <a
+                      href={certResult.certificateImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#172554] hover:underline mt-1"
+                    >
+                      Open Certificate Image <ExternalLink size={13} />
+                    </a>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtpInput("");
-                      setEmailError("");
-                    }}
-                    className="btn-secondary"
-                    style={{ padding: "12px 16px" }}
+                    onClick={() => setIsLightboxOpen(true)}
+                    className="verify-cert-image-frame cursor-zoom-in block w-full text-left focus:outline-none focus:ring-2 focus:ring-[#172554]"
+                    aria-label="View full-size internship certificate"
                   >
-                    Change Email
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={otpLoading || otpInput.length < 6}
-                    className="verify-submit-button"
-                    style={{ flex: 1, padding: "12px 20px" }}
-                  >
-                    {otpLoading ? (
-                      <span className="flex items-center gap-1.5">
-                        <RefreshCw size={16} className="animate-spin" /> Verifying...
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1.5">
-                        Verify & Open Portal <ArrowRight size={16} />
-                      </span>
+                    {!certImgLoaded && (
+                      <div className="text-xs text-slate-400 py-6 text-center">
+                        Loading certificate image...
+                      </div>
                     )}
+                    <img
+                      src={certResult.certificateImageUrl}
+                      alt={`Internship Certificate for ${studentName}`}
+                      onLoad={() => setCertImgLoaded(true)}
+                      onError={() => setCertImgError(true)}
+                    />
                   </button>
-                </div>
-              </form>
+                )}
+              </div>
             )}
 
-            {emailError && (
-              <div className="mt-4 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm rounded-xl flex items-center gap-2 text-left font-medium">
-                <AlertCircle size={18} className="shrink-0 text-red-500" />
-                <span>{emailError}</span>
+            {/* 4. Company Best Wishes Message */}
+            {isCompleted && (
+              <div className="p-5 sm:p-7 bg-white">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
+                  <h4 className="text-sm sm:text-base font-bold text-[#172554] mb-2.5">
+                    Congratulations, {studentName}!
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed mb-3">
+                    We sincerely appreciate your dedication, hard work, and contribution during your
+                    internship at ClickUdaan. Your enthusiasm for learning and commitment to
+                    professional growth have been commendable.
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed mb-4">
+                    We wish you continued success in your career and hope you achieve great
+                    milestones in your professional journey.
+                  </p>
+                  <div className="text-xs sm:text-sm font-semibold text-slate-900">
+                    <div>Best Wishes,</div>
+                    <div className="text-[#172554] font-bold">Team ClickUdaan</div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Full-size Certificate Lightbox Modal */}
+      {isLightboxOpen && certResult?.certificateImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-size Internship Certificate"
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsLightboxOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[#172554] text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold truncate">
+                  Internship Certificate — {studentName}
+                </h3>
+                <p className="text-[11px] text-slate-300 font-mono truncate">{displayCertId}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={certResult.certificateImageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold inline-flex items-center gap-1 transition"
+                >
+                  <ExternalLink size={13} /> Open Tab
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setIsLightboxOpen(false)}
+                  aria-label="Close full-size certificate view"
+                  className="p-1.5 rounded-lg text-slate-200 hover:text-white hover:bg-white/10 transition"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-100 flex items-center justify-center">
+              <img
+                src={certResult.certificateImageUrl}
+                alt={`Full-size Internship Certificate for ${studentName}`}
+                className="max-w-full max-h-[78vh] w-auto h-auto object-contain rounded-lg shadow-md border border-slate-200 bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

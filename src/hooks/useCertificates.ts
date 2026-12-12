@@ -146,18 +146,20 @@ export function useCertificates() {
         };
       }
 
-      const id = (cert.id || cert.certificateId || "").trim() || `CU-${Date.now()}`;
+      const id = (cert.id || cert.certificateId || "").trim().replace(/\//g, "-") || `CU-${Date.now()}`;
       const docRef = doc(db, "certificates", id);
 
       // Check if document already exists to accurately manage createdAt
       const existingSnap = await getDoc(docRef);
       const isExisting = existingSnap.exists();
+      const existingData = isExisting ? existingSnap.data() : undefined;
 
       const payload: any = {
         studentName: cert.studentName.trim(),
         email: cert.email.trim().toLowerCase(),
         phone: cert.phone?.trim() || "",
         course: cert.course.trim(),
+        role: cert.role?.trim() || existingData?.role || cert.course.trim(),
         programType: cert.programType || "Internship",
         duration: cert.duration.trim(),
         startDate: cert.startDate || "",
@@ -171,6 +173,7 @@ export function useCertificates() {
         jobStatus: cert.jobStatus || "",
         certificateImageUrl: cert.certificateImageUrl || "",
         certificatePublicId: cert.certificatePublicId || "",
+        profileImageUrl: cert.profileImageUrl ?? existingData?.profileImageUrl ?? "",
         offerLetterUrl: cert.offerLetterUrl.trim(),
         offerLetterPublicId: cert.offerLetterPublicId || "",
         offerLetterFileName: cert.offerLetterFileName || "Offer_Letter.pdf",
