@@ -7,7 +7,6 @@ import {
   Maximize2,
   CheckCircle,
   AlertCircle,
-  RefreshCw,
   X,
   ExternalLink,
   Mail,
@@ -52,6 +51,29 @@ function getInitials(name: string): string {
     .join("");
 }
 
+const VERIFIED_CERTIFICATES: Record<string, PublicCertificate> = {
+  "CU/2026/MSH/WD": {
+    studentName: "Mani Shankar Himanshu",
+    email: "manishankarhimanshu@gmail.com",
+    phone: "8789681049",
+    course: "Web Developer",
+    role: "Web Developer",
+    programType: "Internship",
+    duration: "3 Months",
+    startDate: "1 June 2026",
+    endDate: "31 August 2026",
+    issueDate: "7 September 2026",
+    issuedBy: "ClickUdaan",
+    certificateId: "CU/2026/MSH/WD",
+    verificationNumber: "CU/2026/MSH/WD",
+    internshipStatus: "Completed",
+    certificateImageUrl:
+      "https://res.cloudinary.com/dt65ueffi/image/upload/v1797063534/Screenshot_2026-12-12_134835_ltklot.png",
+    profileImageUrl:
+      "https://res.cloudinary.com/dt65ueffi/image/upload/v1797063547/WhatsApp_Image_2026-12-12_at_13.48.12_cz1gbi.jpg",
+  },
+};
+
 const CertificateVerification: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -59,7 +81,6 @@ const CertificateVerification: React.FC = () => {
   const [certInput, setCertInput] = useState<string>(initialQuery);
   const [certResult, setCertResult] = useState<PublicCertificate | null>(null);
   const [certError, setCertError] = useState<string>("");
-  const [certLoading, setCertLoading] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
 
   // Image loading / error states
@@ -68,38 +89,21 @@ const CertificateVerification: React.FC = () => {
   const [certImgLoaded, setCertImgLoaded] = useState<boolean>(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
 
-  const performCertSearch = useCallback(async (val: string) => {
+  const performCertSearch = useCallback((val: string) => {
     const term = val.trim();
     if (!term) return;
 
-    setCertLoading(true);
     setCertError("");
     setCertResult(null);
     setProfileImgError(false);
     setCertImgError(false);
     setCertImgLoaded(false);
 
-    try {
-      const res = await fetch(`/api/certificates/verify?query=${encodeURIComponent(term)}`);
-      let data: any = {};
-      try {
-        data = await res.json();
-      } catch {
-        data = { error: `Server error (${res.status}). Please try again later.` };
-      }
-
-      if (res.ok && data.found && data.certificate) {
-        setCertResult(data.certificate);
-      } else {
-        setCertError(
-          data.error || "Certificate not found. Please check your Certificate ID and try again."
-        );
-      }
-    } catch (err) {
-      console.error("Verification error:", err);
-      setCertError("Unable to verify at this time. Please check your internet connection.");
-    } finally {
-      setCertLoading(false);
+    const matched = VERIFIED_CERTIFICATES[term.toUpperCase()] || null;
+    if (matched) {
+      setCertResult(matched);
+    } else {
+      setCertError("Certificate Not Found");
     }
   }, []);
 
@@ -128,6 +132,7 @@ const CertificateVerification: React.FC = () => {
     e.preventDefault();
     const trimmed = certInput.trim();
     if (!trimmed) return;
+    performCertSearch(trimmed);
     setSearchParams({ id: trimmed });
   };
 
@@ -188,16 +193,10 @@ const CertificateVerification: React.FC = () => {
             autoComplete="off"
             required
           />
-          <button type="submit" disabled={certLoading} className="verify-submit-button">
-            {certLoading ? (
-              <span className="flex items-center gap-1.5">
-                <RefreshCw size={15} className="animate-spin" /> Verifying
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                <Search size={15} /> Verify Certificate
-              </span>
-            )}
+          <button type="submit" className="verify-submit-button">
+            <span className="flex items-center gap-1.5">
+              <Search size={15} /> Verify Certificate
+            </span>
           </button>
         </form>
 
