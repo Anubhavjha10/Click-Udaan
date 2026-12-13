@@ -74,6 +74,34 @@ describe("CertificateVerification Page (Frontend-Only)", () => {
     expect(screen.getByRole("dialog", { name: "Full-size Internship Certificate" })).toBeInTheDocument();
   });
 
+  it("verifies CU/2026/AP/WD (Ankur Pathak) locally without calling any API", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    render(
+      <MemoryRouter initialEntries={["/verify?id=CU%2F2026%2FAP%2FWD"]}>
+        <CertificateVerification />
+      </MemoryRouter>
+    );
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.getByText("DATA VERIFIED")).toBeInTheDocument();
+    expect(screen.getByText("CU/2026/AP/WD")).toBeInTheDocument();
+    expect(screen.getByText("Ankur Pathak")).toBeInTheDocument();
+    expect(screen.getByText("ankur96082@gmail.com")).toBeInTheDocument();
+    expect(screen.getByText("9608228891")).toBeInTheDocument();
+    expect(screen.getByText("Web Designer")).toBeInTheDocument();
+
+    const profileImg = screen.getByAltText("Ankur Pathak profile") as HTMLImageElement;
+    expect(profileImg.src).toBe(
+      "https://res.cloudinary.com/dt65ueffi/image/upload/v1797147284/WhatsApp_Image_2026-12-13_at_12.00.42_uqwxjf.jpg"
+    );
+
+    const certImg = screen.getByAltText("Internship Certificate for Ankur Pathak") as HTMLImageElement;
+    expect(certImg.src).toBe(
+      "https://res.cloudinary.com/dt65ueffi/image/upload/v1797147314/Ankur_Pathak_Internship_Certificate_agp2op.jpg"
+    );
+  });
+
   it("shows Certificate Not Found for unmatched IDs without calling any API", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
