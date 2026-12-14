@@ -92,6 +92,26 @@ const VERIFIED_CERTIFICATES: Record<string, PublicCertificate> = {
     profileImageUrl:
       "https://res.cloudinary.com/dt65ueffi/image/upload/v1797147284/WhatsApp_Image_2026-12-13_at_12.00.42_uqwxjf.jpg",
   },
+  "CU/2026/RS/GD": {
+    studentName: "Rohit Singh",
+    email: "rohit077781@gmail.com",
+    phone: "7903884755",
+    course: "Graphic Designer",
+    role: "Graphic Designer",
+    programType: "Internship",
+    duration: "3 Months",
+    startDate: "1 June 2026",
+    endDate: "31 August 2026",
+    issueDate: "7 September 2026",
+    issuedBy: "ClickUdaan",
+    certificateId: "CU/2026/RS/GD",
+    verificationNumber: "CU/2026/RS/GD",
+    internshipStatus: "Completed",
+    certificateImageUrl:
+      "https://res.cloudinary.com/dt65ueffi/image/upload/v1797241355/Rohit_Singh_Internship_Certificate_d5zbej.png",
+    profileImageUrl:
+      "https://res.cloudinary.com/dt65ueffi/image/upload/v1797241353/Screenshot_14-12-2026_151219_web.whatsapp.com_cz8d3r.jpg",
+  },
 };
 
 const CertificateVerification: React.FC = () => {
