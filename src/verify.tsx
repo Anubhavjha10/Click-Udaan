@@ -112,6 +112,26 @@ const VERIFIED_CERTIFICATES: Record<string, PublicCertificate> = {
     profileImageUrl:
       "https://res.cloudinary.com/dt65ueffi/image/upload/v1797241353/Screenshot_14-12-2026_151219_web.whatsapp.com_cz8d3r.jpg",
   },
+  "CU/2026/YVS/DA": {
+    studentName: "Yash Vardhan Singh",
+    email: "tsuyashdl@gmail.com",
+    phone: "+91 88630 13044",
+    course: "Data Analyst",
+    role: "Data Analyst",
+    programType: "Internship",
+    duration: "3 Months",
+    startDate: "1 June 2026",
+    endDate: "31 August 2026",
+    issueDate: "7 September 2026",
+    issuedBy: "ClickUdaan",
+    certificateId: "CU/2026/YVS/DA",
+    verificationNumber: "CU/2026/YVS/DA",
+    internshipStatus: "Completed",
+    certificateImageUrl:
+      "https://res.cloudinary.com/btdnclnq/image/upload/v1798183796/ixq8mffvy5dv7zvti1vz.png",
+    profileImageUrl:
+      "https://res.cloudinary.com/btdnclnq/image/upload/v1798183830/n7twaa323arhljzweotr.png",
+  },
 };
 
 const CertificateVerification: React.FC = () => {
