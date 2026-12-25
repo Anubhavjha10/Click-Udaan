@@ -132,6 +132,26 @@ const VERIFIED_CERTIFICATES: Record<string, PublicCertificate> = {
     profileImageUrl:
       "https://res.cloudinary.com/btdnclnq/image/upload/v1798183830/n7twaa323arhljzweotr.png",
   },
+  "CU/2026/YPS/CO": {
+    studentName: "Yash Pratap Singh",
+    email: "Yashsingh11121314@gmail.com",
+    phone: "+91 93692 56547",
+    course: "Client Operations",
+    role: "Client Operations",
+    programType: "Internship",
+    duration: "3 Months",
+    startDate: "1 June 2026",
+    endDate: "31 August 2026",
+    issueDate: "15 September 2026",
+    issuedBy: "ClickUdaan",
+    certificateId: "CU/2026/YPS/CO",
+    verificationNumber: "CU/2026/YPS/CO",
+    internshipStatus: "Completed",
+    certificateImageUrl:
+      "https://res.cloudinary.com/btdnclnq/image/upload/v1798193627/kbjbnjo3os09mpwzwvjo.png",
+    profileImageUrl:
+      "https://res.cloudinary.com/btdnclnq/image/upload/v1798193694/u57q8imdlmmre2bk17un.jpg",
+  },
 };
 
 const CertificateVerification: React.FC = () => {
