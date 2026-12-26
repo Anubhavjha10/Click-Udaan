@@ -170,7 +170,7 @@ const VERIFIED_CERTIFICATES: Record<string, PublicCertificate> = {
     certificateImageUrl:
       "https://res.cloudinary.com/btdnclnq/image/upload/v1798347550/cgazactuitbg3pmcwodq.png",
     profileImageUrl:
-      "https://res.cloudinary.com/btdnclnq/image/upload/v1798347550/cgazactuitbg3pmcwodq.png",
+      "https://res.cloudinary.com/btdnclnq/image/upload/v1798347580/qsoqtfrch7vovyll22fy.jpg",
   },
 };
 
