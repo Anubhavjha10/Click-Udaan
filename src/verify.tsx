@@ -152,6 +152,26 @@ const VERIFIED_CERTIFICATES: Record<string, PublicCertificate> = {
     profileImageUrl:
       "https://res.cloudinary.com/btdnclnq/image/upload/v1798193694/u57q8imdlmmre2bk17un.jpg",
   },
+  "CU/2026/PM/WDI": {
+    studentName: "Pankaj Maurya",
+    email: " pankajmaurya4950@gmail.com",
+    phone: "7903884755",
+    course: "Web Development Intern",
+    role: "Web Development Intern",
+    programType: "Internship",
+    duration: "3 Months",
+    startDate: "15 June 2026",
+    endDate: "15 September 2026",
+    issueDate: "29 September 2026",
+    issuedBy: "ClickUdaan",
+    certificateId: "CU/2026/PM/WDI",
+    verificationNumber: "CU/2026/PM/WDI",
+    internshipStatus: "Completed",
+    certificateImageUrl:
+      "https://res.cloudinary.com/btdnclnq/image/upload/v1798347550/cgazactuitbg3pmcwodq.png",
+    profileImageUrl:
+      "https://res.cloudinary.com/btdnclnq/image/upload/v1798347550/cgazactuitbg3pmcwodq.png",
+  },
 };
 
 const CertificateVerification: React.FC = () => {
